@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Colas (1 y 2 Servidores) — 3er Parcial Redes y Simulación</title>
+  <style>
+    :root {
+      --navy: #1f3864;
+      --slate: #2f5597;
+      --accent: #3b82f6;
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --border: #d8e0ea;
+      --text: #1e293b;
+      --muted: #64748b;
+      --ok-bg: #dcfce7;
+      --ok-txt: #166534;
+      --warn-bg: #fef3c7;
+      --warn-txt: #92400e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, var(--navy), var(--slate));
+      color: #fff;
+      padding: 22px 28px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 14px rgba(31, 56, 100, 0.15);
+    }
+    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    header p { font-size: 0.92rem; opacity: 0.9; }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 11px 20px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.95rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--slate); }
+    .tab-btn.active {
+      background: var(--navy);
+      color: #fff;
+      border-color: var(--navy);
+      box-shadow: 0 2px 8px rgba(31, 56, 100, 0.2);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+    .card h2 {
+      font-size: 1.08rem;
+      color: var(--navy);
+      margin-bottom: 12px;
+      border-bottom: 2px solid #e8eef5;
+      padding-bottom: 6px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+    .field label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--navy);
+      background: #fffdf5;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+    }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--slate); color: #fff; }
+    .btn-primary:hover { background: var(--navy); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-secondary:hover { background: #cbd5e1; }
+
+    .badge {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-txt); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-txt); }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--slate);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi .k-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    .kpi .k-val { font-size: 1.32rem; font-weight: 700; color: var(--navy); margin-top: 3px; }
+    .kpi .k-sub { font-size: 0.76rem; color: var(--muted); }
+
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    canvas {
+      width: 100%;
+      height: 290px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+
+    .table-wrap {
+      max-height: 400px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: right;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--navy);
+      color: #fff;
+      padding: 9px 8px;
+      text-align: center;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 7px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr:hover { background: #eef4ff; }
+    td.center { text-align: center; }
+
+    footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Simulador de Sistemas de Colas (M/M/1 y M/M/2)</h1>
+    <p>3er Parcial — Redes y Simulación | Simulación de eventos discretos con distribución exponencial (HTML + JavaScript, ejecución automática offline)</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('mm1', this)">Simulación 1: 1 Servidor (M/M/1)</button>
+    <button class="tab-btn" onclick="switchTab('mm2', this)">Simulación 2: 2 Servidores (M/M/2)</button>
+  </div>
+
+  <!-- ==================== SIMULACIÓN 1: M/M/1 ==================== -->
+  <section id="panel-mm1" class="panel active">
+    <div class="card">
+      <h2>Parámetros de Entrada — 1 Servidor (M/M/1)</h2>
+      <div class="controls">
+        <div class="field">
+          <label for="mm1-n">Número de clientes (N)</label>
+          <input type="number" id="mm1-n" value="200" min="5" max="2000" />
+        </div>
+        <div class="field">
+          <label for="mm1-lam">Tasa de llegada λ (clientes/hora)</label>
+          <input type="number" id="mm1-lam" value="25" step="0.5" min="0.1" />
+        </div>
+        <div class="field">
+          <label for="mm1-mu">Tasa de servicio μ (clientes/hora)</label>
+          <input type="number" id="mm1-mu" value="15" step="0.5" min="0.1" />
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runMM1()">Simular de nuevo</button>
+          <button class="btn btn-secondary" onclick="exportCSV('mm1')">Exportar CSV</button>
+        </div>
+      </div>
+      <div id="mm1-status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Resultados de la Simulación (M/M/1)</h2>
+      <div class="kpis" id="mm1-kpis"></div>
+    </div>
+
+    <div class="card">
+      <h2>Gráfica: Evolución del Tiempo de Espera en Cola (Wq) y en Sistema (Ws)</h2>
+      <div class="chart-wrap">
+        <canvas id="mm1-chart" width="1100" height="290"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tabla de Simulación Cliente por Cliente (en minutos)</h2>
+      <div class="table-wrap">
+        <table id="mm1-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>R₁ (Llegada)</th>
+              <th>T. entre llegadas</th>
+              <th>Hora llegada</th>
+              <th>Inicio servicio</th>
+              <th>Espera cola (Wq)</th>
+              <th>R₂ (Servicio)</th>
+              <th>T. servicio</th>
+              <th>Fin servicio</th>
+              <th>T. sistema (Ws)</th>
+              <th>T. ocioso</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SIMULACIÓN 2: M/M/2 ==================== -->
+  <section id="panel-mm2" class="panel">
+    <div class="card">
+      <h2>Parámetros de Entrada — 2 Servidores en Paralelo (M/M/2)</h2>
+      <div class="controls">
+        <div class="field">
+          <label for="mm2-n">Número de camiones / clientes (N)</label>
+          <input type="number" id="mm2-n" value="100" min="5" max="2000" />
+        </div>
+        <div class="field">
+          <label for="mm2-lam">Tasa de llegada λ (camiones/hora)</label>
+          <input type="number" id="mm2-lam" value="10" step="0.5" min="0.1" />
+        </div>
+        <div class="field">
+          <label for="mm2-mu">Tasa de servicio μ por servidor (camiones/hora)</label>
+          <input type="number" id="mm2-mu" value="6" step="0.5" min="0.1" />
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runMM2()">Simular de nuevo</button>
+          <button class="btn btn-secondary" onclick="exportCSV('mm2')">Exportar CSV</button>
+        </div>
+      </div>
+      <div id="mm2-status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Resultados de la Simulación (M/M/2)</h2>
+      <div class="kpis" id="mm2-kpis"></div>
+    </div>
+
+    <div class="card">
+      <h2>Gráfica: Tiempo de Espera en Cola (Wq) por Camión</h2>
+      <div class="chart-wrap">
+        <canvas id="mm2-chart" width="1100" height="290"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tabla de Simulación Camión por Camión (en minutos)</h2>
+      <div class="table-wrap">
+        <table id="mm2-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>R₁</th>
+              <th>T. entre llegadas</th>
+              <th>Hora llegada</th>
+              <th>Servidor asignado</th>
+              <th>Inicio servicio</th>
+              <th>Espera cola (Wq)</th>
+              <th>R₂</th>
+              <th>T. servicio</th>
+              <th>Fin servicio</th>
+              <th>T. sistema (Ws)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Fórmulas de generación aleatoria exponencial: T = -(1 / tasa) × ln(1 - R) × 60 minutos. Archivo 100% editable y ejecutable sin dependencias externas.
+  </footer>
+</div>
+
+<script>
+  let lastData = { mm1: [], mm2: [] };
+
+  function switchTab(id, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'mm1') drawChart('mm1-chart', lastData.mm1, 'Wq (min)', 'Ws (min)');
+    if (id === 'mm2') drawChart('mm2-chart', lastData.mm2, 'Wq (min)', 'Ws (min)');
+  }
+
+  // Genera variable aleatoria exponencial en minutos dada una tasa por hora
+  function expMin(ratePerHour) {
+    let r = Math.random();
+    if (r >= 0.999999) r = 0.999999;
+    const t = -(1 / ratePerHour) * Math.log(1 - r) * 60;
+    return { r, t };
+  }
+
+  function fmt(v, dec = 2) { return Number(v).toFixed(dec); }
+
+  // ==================== MOTOR M/M/1 ====================
+  function runMM1() {
+    const N = Math.max(1, parseInt(document.getElementById('mm1-n').value) || 200);
+    const lam = Math.max(0.01, parseFloat(document.getElementById('mm1-lam').value) || 25);
+    const mu = Math.max(0.01, parseFloat(document.getElementById('mm1-mu').value) || 15);
+
+    const rhoTeo = lam / mu;
+    const statusEl = document.getElementById('mm1-status');
+    if (rhoTeo < 1) {
+      statusEl.innerHTML = `<span class="badge badge-ok">Sistema estable (ρ teórico = ${fmt(rhoTeo * 100)}%)</span>`;
+    } else {
+      statusEl.innerHTML = `<span class="badge badge-warn">Sistema congestionado (ρ teórico = ${fmt(rhoTeo * 100)}% ≥ 100%): la fila tiende a crecer con el tiempo</span>`;
+    }
+
+    const rows = [];
+    let horaLlegada = 0;
+    let finAnterior = 0;
+    let sumWq = 0, sumWs = 0, sumServ = 0, sumOcioso = 0, maxWq = 0, esperaron = 0;
+
+    for (let i = 1; i <= N; i++) {
+      const lleg = expMin(lam);
+      horaLlegada += lleg.t;
+      const inicio = Math.max(horaLlegada, finAnterior);
+      const wq = inicio - horaLlegada;
+      const ocioso = Math.max(0, inicio - finAnterior);
+      const serv = expMin(mu);
+      const fin = inicio + serv.t;
+      const ws = fin - horaLlegada;
+
+      sumWq += wq; sumWs += ws; sumServ += serv.t; sumOcioso += ocioso;
+      if (wq > maxWq) maxWq = wq;
+      if (wq > 0.0001) esperaron++;
+
+      rows.push({
+        id: i, r1: lleg.r, inter: lleg.t, llegada: horaLlegada,
+        inicio, wq, r2: serv.r, serv: serv.t, fin, ws, ocioso
+      });
+      finAnterior = fin;
+    }
+
+    lastData.mm1 = rows;
+    const tiempoTotal = finAnterior || 1;
+    const utilReal = (sumServ / tiempoTotal) * 100;
+
+    document.getElementById('mm1-kpis').innerHTML = `
+      <div class="kpi"><div class="k-label">Espera promedio en cola (Wq)</div><div class="k-val">${fmt(sumWq / N)} min</div><div class="k-sub">${fmt((sumWq / N) / 60, 4)} horas</div></div>
+      <div class="kpi"><div class="k-label">Tiempo promedio en sistema (Ws)</div><div class="k-val">${fmt(sumWs / N)} min</div><div class="k-sub">${fmt((sumWs / N) / 60, 4)} horas</div></div>
+      <div class="kpi"><div class="k-label">Tiempo promedio de servicio</div><div class="k-val">${fmt(sumServ / N)} min</div><div class="k-sub">Teórico: ${fmt(60 / mu)} min</div></div>
+      <div class="kpi"><div class="k-label">Utilización simulada (ρ)</div><div class="k-val">${fmt(utilReal)}%</div><div class="k-sub">Ocioso total: ${fmt(sumOcioso)} min</div></div>
+      <div class="kpi"><div class="k-label">Clientes que esperaron</div><div class="k-val">${fmt((esperaron / N) * 100)}%</div><div class="k-sub">${esperaron} de ${N} clientes</div></div>
+      <div class="kpi"><div class="k-label">Espera máxima registrada</div><div class="k-val">${fmt(maxWq)} min</div><div class="k-sub">Duración sim: ${fmt(tiempoTotal / 60)} h</div></div>
+    `;
+
+    const tbody = document.querySelector('#mm1-table tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="center"><strong>${r.id}</strong></td>
+        <td>${fmt(r.r1, 4)}</td>
+        <td>${fmt(r.inter)}</td>
+        <td>${fmt(r.llegada)}</td>
+        <td>${fmt(r.inicio)}</td>
+        <td><strong>${fmt(r.wq)}</strong></td>
+        <td>${fmt(r.r2, 4)}</td>
+        <td>${fmt(r.serv)}</td>
+        <td>${fmt(r.fin)}</td>
+        <td>${fmt(r.ws)}</td>
+        <td>${fmt(r.ocioso)}</td>
+      </tr>
+    `).join('');
+
+    drawChart('mm1-chart', rows, 'Wq (min)', 'Ws (min)');
+  }
+
+  // ==================== MOTOR M/M/2 ====================
+  function runMM2() {
+    const N = Math.max(1, parseInt(document.getElementById('mm2-n').value) || 100);
+    const lam = Math.max(0.01, parseFloat(document.getElementById('mm2-lam').value) || 10);
+    const mu = Math.max(0.01, parseFloat(document.getElementById('mm2-mu').value) || 6);
+
+    const rhoTeo = lam / (2 * mu);
+    const statusEl = document.getElementById('mm2-status');
+    if (rhoTeo < 1) {
+      statusEl.innerHTML = `<span class="badge badge-ok">Sistema estable (ρ teórico = ${fmt(rhoTeo * 100)}% con 2 servidores)</span>`;
+    } else {
+      statusEl.innerHTML = `<span class="badge badge-warn">Sistema congestionado (ρ teórico = ${fmt(rhoTeo * 100)}% ≥ 100%)</span>`;
+    }
+
+    const rows = [];
+    let horaLlegada = 0;
+    let finS1 = 0, finS2 = 0;
+    let servS1 = 0, servS2 = 0, countS1 = 0, countS2 = 0;
+    let sumWq = 0, sumWs = 0, maxWq = 0, esperaron = 0;
+
+    for (let i = 1; i <= N; i++) {
+      const lleg = expMin(lam);
+      horaLlegada += lleg.t;
+
+      let servidor, inicio;
+      if (finS1 <= finS2) {
+        servidor = 1;
+        inicio = Math.max(horaLlegada, finS1);
+      } else {
+        servidor = 2;
+        inicio = Math.max(horaLlegada, finS2);
+      }
+
+      const wq = inicio - horaLlegada;
+      const serv = expMin(mu);
+      const fin = inicio + serv.t;
+      const ws = fin - horaLlegada;
+
+      if (servidor === 1) { finS1 = fin; servS1 += serv.t; countS1++; }
+      else { finS2 = fin; servS2 += serv.t; countS2++; }
+
+      sumWq += wq; sumWs += ws;
+      if (wq > maxWq) maxWq = wq;
+      if (wq > 0.0001) esperaron++;
+
+      rows.push({
+        id: i, r1: lleg.r, inter: lleg.t, llegada: horaLlegada,
+        servidor, inicio, wq, r2: serv.r, serv: serv.t, fin, ws
+      });
+    }
+
+    lastData.mm2 = rows;
+    const tiempoTotal = Math.max(finS1, finS2) || 1;
+    const utilS1 = (servS1 / tiempoTotal) * 100;
+    const utilS2 = (servS2 / tiempoTotal) * 100;
+
+    document.getElementById('mm2-kpis').innerHTML = `
+      <div class="kpi"><div class="k-label">Espera promedio en cola (Wq)</div><div class="k-val">${fmt(sumWq / N)} min</div><div class="k-sub">${fmt((sumWq / N) / 60, 4)} horas</div></div>
+      <div class="kpi"><div class="k-label">Tiempo promedio en sistema (Ws)</div><div class="k-val">${fmt(sumWs / N)} min</div><div class="k-sub">${fmt((sumWs / N) / 60, 4)} horas</div></div>
+      <div class="kpi"><div class="k-label">Servidor 1 (Atendidos / Uso)</div><div class="k-val">${countS1} (${fmt(utilS1)}%)</div><div class="k-sub">Tiempo activo: ${fmt(servS1)} min</div></div>
+      <div class="kpi"><div class="k-label">Servidor 2 (Atendidos / Uso)</div><div class="k-val">${countS2} (${fmt(utilS2)}%)</div><div class="k-sub">Tiempo activo: ${fmt(servS2)} min</div></div>
+      <div class="kpi"><div class="k-label">Camiones que esperaron</div><div class="k-val">${fmt((esperaron / N) * 100)}%</div><div class="k-sub">${esperaron} de ${N} camiones</div></div>
+      <div class="kpi"><div class="k-label">Espera máxima registrada</div><div class="k-val">${fmt(maxWq)} min</div><div class="k-sub">Duración sim: ${fmt(tiempoTotal / 60)} h</div></div>
+    `;
+
+    const tbody = document.querySelector('#mm2-table tbody');
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="center"><strong>${r.id}</strong></td>
+        <td>${fmt(r.r1, 4)}</td>
+        <td>${fmt(r.inter)}</td>
+        <td>${fmt(r.llegada)}</td>
+        <td class="center"><strong>Servidor ${r.servidor}</strong></td>
+        <td>${fmt(r.inicio)}</td>
+        <td><strong>${fmt(r.wq)}</strong></td>
+        <td>${fmt(r.r2, 4)}</td>
+        <td>${fmt(r.serv)}</td>
+        <td>${fmt(r.fin)}</td>
+        <td>${fmt(r.ws)}</td>
+      </tr>
+    `).join('');
+
+    drawChart('mm2-chart', rows, 'Wq (min)', 'Ws (min)');
+  }
+
+  // ==================== GRÁFICA NATIVA EN CANVAS (OFFLINE) ====================
+  function drawChart(canvasId, rows, label1, label2) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || !rows.length) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const pad = { top: 32, right: 24, bottom: 38, left: 56 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const maxVal = Math.max(...rows.map(r => r.ws), 1) * 1.1;
+
+    // Grid horizontal
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 5; i++) {
+      const y = pad.top + plotH - (i / 5) * plotH;
+      const val = (i / 5) * maxVal;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(W - pad.right, y);
+      ctx.stroke();
+      ctx.fillText(val.toFixed(1) + ' m', pad.left - 8, y + 4);
+    }
+
+    // Eje X labels
+    ctx.textAlign = 'center';
+    const stepX = Math.max(1, Math.floor(rows.length / 10));
+    for (let i = 0; i < rows.length; i += stepX) {
+      const x = pad.left + (i / Math.max(1, rows.length - 1)) * plotW;
+      ctx.fillText('#' + rows[i].id, x, H - 14);
+    }
+
+    // Línea Ws (azul claro)
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    rows.forEach((r, i) => {
+      const x = pad.left + (i / Math.max(1, rows.length - 1)) * plotW;
+      const y = pad.top + plotH - (r.ws / maxVal) * plotH;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Línea Wq (azul marino)
+    ctx.strokeStyle = '#1f3864';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    rows.forEach((r, i) => {
+      const x = pad.left + (i / Math.max(1, rows.length - 1)) * plotW;
+      const y = pad.top + plotH - (r.wq / maxVal) * plotH;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Leyenda
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 12px Segoe UI, sans-serif';
+    ctx.fillStyle = '#1f3864';
+    ctx.fillRect(pad.left, 10, 14, 10);
+    ctx.fillText(label1 + ' — Espera en cola', pad.left + 20, 19);
+
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(pad.left + 200, 10, 14, 10);
+    ctx.fillStyle = '#334155';
+    ctx.fillText(label2 + ' — Tiempo total en sistema', pad.left + 220, 19);
+  }
+
+  // ==================== EXPORTAR CSV ====================
+  function exportCSV(type) {
+    const rows = lastData[type];
+    if (!rows.length) return;
+    let csv = '';
+    if (type === 'mm1') {
+      csv = 'Cliente,R1,Tiempo_Entre_Llegadas,Hora_Llegada,Inicio_Servicio,Espera_Cola_Wq,R2,Tiempo_Servicio,Fin_Servicio,Tiempo_Sistema_Ws,Tiempo_Ocioso\n';
+      rows.forEach(r => {
+        csv += `${r.id},${r.r1.toFixed(4)},${r.inter.toFixed(2)},${r.llegada.toFixed(2)},${r.inicio.toFixed(2)},${r.wq.toFixed(2)},${r.r2.toFixed(4)},${r.serv.toFixed(2)},${r.fin.toFixed(2)},${r.ws.toFixed(2)},${r.ocioso.toFixed(2)}\n`;
+      });
+    } else {
+      csv = 'Camion,R1,Tiempo_Entre_Llegadas,Hora_Llegada,Servidor,Inicio_Servicio,Espera_Cola_Wq,R2,Tiempo_Servicio,Fin_Servicio,Tiempo_Sistema_Ws\n';
+      rows.forEach(r => {
+        csv += `${r.id},${r.r1.toFixed(4)},${r.inter.toFixed(2)},${r.llegada.toFixed(2)},Servidor_${r.servidor},${r.inicio.toFixed(2)},${r.wq.toFixed(2)},${r.r2.toFixed(4)},${r.serv.toFixed(2)},${r.fin.toFixed(2)},${r.ws.toFixed(2)}\n`;
+      });
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Simulacion_${type.toUpperCase()}.csv`;
+    a.click();
+  }
+
+  // Ejecutar automáticamente al abrir el archivo
+  window.addEventListener('DOMContentLoaded', () => {
+    runMM1();
+    runMM2();
+  });
+</script>
+</body>
+</html>
